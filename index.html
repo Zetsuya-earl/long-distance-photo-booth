@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Distance Photo Booth</title>
+<style>
+:root{--bg:#fff3f0;--fg:#3b2430;--card:#fff;--pink:#ff5d8f;--muted:#8a6f7a}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1217;--fg:#ffe8ee;--card:#2a1b22;--muted:#c3a1ae}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
+h1{margin:8px 0 4px;font-size:1.8rem;text-align:center}
+p.sub{margin:0 0 18px;color:var(--muted);text-align:center}
+.card{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:760px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+button{background:var(--pink);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-size:1rem;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--pink);border:2px solid var(--pink)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:relative}
+.cell{position:relative;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden}
+video{width:100%;height:100%;object-fit:cover}
+.me video{transform:scaleX(-1)}
+.tag{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;padding:2px 8px;border-radius:8px;font-size:.8rem}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:7rem;font-weight:800;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s}
+#status{text-align:center;color:var(--muted);margin:10px 0 0;min-height:1.4em}
+.link{display:flex;gap:8px;margin-top:12px}
+.link input{flex:1;padding:10px;border-radius:10px;border:1px solid var(--muted);background:transparent;color:var(--fg);min-width:0}
+#result img{width:100%;max-width:420px;display:block;margin:0 auto;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<h1>💞 Long Distance Photo Booth</h1>
+<p class="sub">Two places, one photo strip.</p>
+
+<div class="card" id="home">
+  <p style="text-align:center;margin-top:0">Create a booth, send the link to your person, and snap a strip together.</p>
+  <div class="row"><button id="create">Create a booth</button></div>
+  <p id="homeMsg" style="text-align:center;color:var(--muted)"></p>
+</div>
+
+<div class="card hidden" id="booth">
+  <div class="stage" id="stage">
+    <div class="cell me"><video id="vMe" autoplay playsinline muted></video><span class="tag">You</span></div>
+    <div class="cell"><video id="vThem" autoplay playsinline></video><span class="tag">Them</span></div>
+    <div id="count"></div><div id="flash"></div>
+  </div>
+  <p id="status">Starting camera…</p>
+  <div class="link" id="linkBox">
+    <input id="linkIn" readonly><button id="copy" class="alt">Copy</button>
+  </div>
+  <div class="row"><button id="snap" disabled>📸 Take photo strip</button></div>
+</div>
+
+<div class="card hidden" id="result" style="margin-top:16px">
+  <img id="stripImg" alt="Your photo strip">
+  <div class="row">
+    <a id="dl" download="photo-strip.png"><button>⬇ Download</button></a>
+    <button class="alt" id="again">Take another</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const PREFIX='ldpb-';
+let peer,conn,local,isHost=false,busy=false;
+const params=new URLSearchParams(location.search);
+const room=params.get('room');
+
+function status(t){$('status').textContent=t}
+function code(){const c='ABCDEFGHJKMNPQRSTUVWXYZ23456789';return Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('')}
+
+async function startCamera(){
+  try{
+    local=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:true});
+  }catch(e){
+    $('home').classList.remove('hidden');
+    $('booth').classList.add('hidden');
+    $('homeMsg').textContent='Camera access is needed. Allow it and try again.';
+    throw e;
+  }
+  $('vMe').srcObject=local;
+}
+
+function showBooth(){$('home').classList.add('hidden');$('booth').classList.remove('hidden')}
+
+function onCall(call){
+  call.on('stream',s=>{$('vThem').srcObject=s;status('Connected! Pose and press the button.');$('snap').disabled=false});
+  call.on('close',()=>{status('They left the booth.');$('snap').disabled=true});
+}
+function onConn(c){
+  conn=c;
+  c.on('data',d=>{if(d&&d.t==='snap')runStrip()});
+  c.on('close',()=>{status('They left the booth.');$('snap').disabled=true});
+}
+
+async function host(){
+  showBooth();
+  await startCamera();
+  isHost=true;
+  const id=code();
+  const link=location.origin+location.pathname+'?room='+id;
+  $('linkIn').value=link;
+  peer=new Peer(PREFIX+id);
+  peer.on('open',()=>status('Send the link to your person and wait for them…'));
+  peer.on('call',c=>{c.answer(local);onCall(c);$('linkBox').classList.add('hidden')});
+  peer.on('connection',onConn);
+  peer.on('error',e=>status('Connection error: '+e.type));
+}
+
+async function join(id){
+  showBooth();
+  $('linkBox').classList.add('hidden');
+  await startCamera();
+  status('Joining booth…');
+  peer=new Peer();
+  peer.on('open',()=>{
+    onConn(peer.connect(PREFIX+id,{reliable:true}));
+    onCall(peer.call(PREFIX+id,local));
+  });
+  peer.on('error',e=>status(e.type==='peer-unavailable'?'Booth not found. Check the link.':'Connection error: '+e.type));
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=480,H=360;
+
+function drawCover(ctx,v,x,y,w,h,mirror){
+  const vw=v.videoWidth||W,vh=v.videoHeight||H;
+  const s=Math.max(w/vw,h/vh),sw=w/s,sh=h/s,sx=(vw-sw)/2,sy=(vh-sh)/2;
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  if(mirror){ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(v,sx,sy,sw,sh,0,0,w,h)}
+  else ctx.drawImage(v,sx,sy,sw,sh,x,y,w,h);
+  ctx.restore();
+}
+
+function capture(){
+  const c=document.createElement('canvas');c.width=W*2;c.height=H;
+  const x=c.getContext('2d');
+  const left=isHost?$('vMe'):$('vThem'),right=isHost?$('vThem'):$('vMe');
+  drawCover(x,left,0,0,W,H,left===$('vMe'));
+  drawCover(x,right,W,0,W,H,right===$('vMe'));
+  return c;
+}
+
+async function runStrip(){
+  if(busy)return;busy=true;$('snap').disabled=true;
+  const shots=[];
+  for(let i=0;i<4;i++){
+    for(let n=3;n>0;n--){$('count').textContent=n;await sleep(1000)}
+    $('count').textContent='';
+    shots.push(capture());
+    $('flash').style.opacity=1;await sleep(80);$('flash').style.opacity=0;
+    status('Photo '+(i+1)+' of 4');
+    await sleep(700);
+  }
+  buildStrip(shots);
+  busy=false;$('snap').disabled=false;status('Nice! Your strip is below.');
+}
+
+function buildStrip(shots){
+  const pad=36,gap=14,foot=110;
+  const c=document.createElement('canvas');
+  c.width=W*2+pad*2;
+  c.height=pad+shots.length*(H+gap)-gap+foot;
+  const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  shots.forEach((s,i)=>x.drawImage(s,pad,pad+i*(H+gap)));
+  x.fillStyle='#ff5d8f';x.textAlign='center';
+  x.font='bold 40px system-ui,sans-serif';
+  x.fillText('♥ Together, apart ♥',c.width/2,c.height-58);
+  x.fillStyle='#8a6f7a';x.font='24px system-ui,sans-serif';
+  x.fillText(new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}),c.width/2,c.height-22);
+  const url=c.toDataURL('image/png');
+  $('stripImg').src=url;$('dl').href=url;
+  $('result').classList.remove('hidden');
+  $('result').scrollIntoView({behavior:'smooth'});
+}
+
+$('create').onclick=host;
+$('snap').onclick=()=>{if(conn&&conn.open)conn.send({t:'snap'});runStrip()};
+$('again').onclick=()=>{$('result').classList.add('hidden');window.scrollTo({top:0,behavior:'smooth'})};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('linkIn').value);$('copy').textContent='Copied!'}
+  catch(e){$('linkIn').select()}
+  setTimeout(()=>$('copy').textContent='Copy',1500);
+};
+if(room)join(room.toUpperCase());
+</script>
+</body>
+</html>
