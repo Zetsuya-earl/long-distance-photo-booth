@@ -5,15 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Long Distance Photo Booth</title>
 <style>
-:root{--bg:#fff3f0;--fg:#3b2430;--card:#fff;--pink:#ff5d8f;--muted:#8a6f7a}
-@media (prefers-color-scheme:dark){:root{--bg:#1d1217;--fg:#ffe8ee;--card:#2a1b22;--muted:#c3a1ae}}
+:root{--bg:#000;--fg:#f5f5f5;--card:#141414;--accent:#fff;--muted:#8d8d8d;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
 h1{margin:8px 0 4px;font-size:1.8rem;text-align:center}
 p.sub{margin:0 0 18px;color:var(--muted);text-align:center}
 .card{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:760px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
-button{background:var(--pink);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-size:1rem;font-weight:600;cursor:pointer}
-button.alt{background:transparent;color:var(--pink);border:2px solid var(--pink)}
+button{background:var(--accent);color:#000;border:0;border-radius:999px;padding:12px 22px;font-size:1rem;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--accent);border:2px solid var(--accent)}
 button:disabled{opacity:.5}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
 .stage{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:relative}
@@ -26,30 +25,33 @@ video{width:100%;height:100%;object-fit:cover}
 #status{text-align:center;color:var(--muted);margin:10px 0 0;min-height:1.4em}
 .link{display:flex;gap:8px;margin-top:12px}
 .link input{flex:1;padding:10px;border-radius:10px;border:1px solid var(--muted);background:transparent;color:var(--fg);min-width:0}
-#result img{width:100%;max-width:520px;display:block;margin:0 auto;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#result canvas{width:100%;max-width:520px;display:block;margin:0 auto;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 .hidden{display:none}
+.mode{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin-top:10px;background:#000;color:var(--fg);border:2px solid #333;border-radius:14px;padding:14px 18px;text-align:left}
+.mode:hover{border-color:var(--accent)}
+.mode span{font-weight:400;color:var(--muted);font-size:.9rem}
 .opts h3{margin:12px 0 6px;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .opts h3:first-child{margin-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{background:transparent;color:var(--fg);border:2px solid var(--muted);padding:7px 14px;font-size:.9rem}
-.chip.on{background:var(--pink);border-color:var(--pink);color:#fff}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#000}
 #cap{width:100%;padding:10px;border-radius:10px;border:1px solid var(--muted);background:transparent;color:var(--fg);font-size:1rem}
 </style>
 </head>
 <body>
-<h1>💞 Long Distance Photo Booth</h1>
-<p class="sub">Two places, one photo strip.</p>
+<h1>📸 Long Distance Photo Booth</h1>
+<p class="sub">Everyone, everywhere, one photo strip.</p>
 
 <div class="card" id="home">
-  <p style="text-align:center;margin-top:0">Create a booth, send the link to your person, and snap a strip together.</p>
-  <div class="row"><button id="create">Create a booth</button></div>
+  <p style="text-align:center;margin-top:0">Pick a mode to start. For Duo and Group you get a link to send.</p>
+  <button class="mode" data-mode="solo">🧍 Solo<span>Just you. Take a photo strip on your own.</span></button>
+  <button class="mode" data-mode="duo">👫 Duo<span>You and one friend, even from far away.</span></button>
+  <button class="mode" data-mode="group">👥 Group<span>Up to 6 people in one strip.</span></button>
   <p id="homeMsg" style="text-align:center;color:var(--muted)"></p>
 </div>
 
 <div class="card hidden" id="booth">
   <div class="stage" id="stage">
-    <div class="cell me"><video id="vMe" autoplay playsinline muted></video><span class="tag">You</span></div>
-    <div class="cell"><video id="vThem" autoplay playsinline></video><span class="tag">Them</span></div>
     <div id="count"></div><div id="flash"></div>
   </div>
   <p id="status">Starting camera…</p>
@@ -60,15 +62,20 @@ video{width:100%;height:100%;object-fit:cover}
 </div>
 
 <div class="card opts hidden" id="opts" style="margin-top:16px">
+  <div id="grpOpt" class="hidden"><h3>Group style</h3><div class="chips" id="cGroup"></div></div>
   <h3>Layout</h3><div class="chips" id="cLayout"></div>
   <h3>Border</h3><div class="chips" id="cTheme"></div>
   <h3>Filter</h3><div class="chips" id="cFilter"></div>
+  <h3>Stickers</h3><div class="chips" id="cSticker"></div>
+  <h3>Photo corners</h3><div class="chips" id="cCorner"></div>
+  <h3>Countdown</h3><div class="chips" id="cTimer"></div>
   <h3>Caption</h3><input id="cap" value="Together, apart" maxlength="30">
 </div>
 
-<div class="card hidden" id="result" style="margin-top:16px">
-  <img id="stripImg" alt="Your photo strip">
-  <div class="row">
+<div class="card hidden" id="result" style="margin-top:16px;text-align:center">
+  <p id="pvLabel" class="sub" style="margin-bottom:10px"></p>
+  <canvas id="stripImg"></canvas>
+  <div class="row hidden" id="resBtns">
     <a id="dl" download="photo-strip.png"><button>⬇ Download</button></a>
     <button class="alt" id="again">Take another</button>
   </div>
@@ -78,7 +85,10 @@ video{width:100%;height:100%;object-fit:cover}
 <script>
 const $=id=>document.getElementById(id);
 const PREFIX='ldpb-';
-let peer,conn,local,isHost=false,busy=false;
+let peer,local,isHost=false,busy=false,myId='',hostId='';
+let order=[];const conns={},streams={},cellEls={},called={};
+let MAX=6,mode='group';
+const need=()=>mode==='solo'?1:2;
 const params=new URLSearchParams(location.search);
 const room=params.get('room');
 
@@ -94,45 +104,100 @@ async function startCamera(){
     $('homeMsg').textContent='Camera access is needed. Allow it and try again.';
     throw e;
   }
-  $('vMe').srcObject=local;
 }
 
-function showBooth(){$('opts').classList.remove('hidden');$('home').classList.add('hidden');$('booth').classList.remove('hidden')}
+function showBooth(){$('grpOpt').classList.toggle('hidden',mode!=='group');$('opts').classList.remove('hidden');$('home').classList.add('hidden');$('booth').classList.remove('hidden')}
 
-function onCall(call){
-  call.on('stream',s=>{$('vThem').srcObject=s;status('Connected! Pose and press the button.');$('snap').disabled=false});
-  call.on('close',()=>{status('They left the booth.');$('snap').disabled=true});
+function updateStatus(){
+  const n=order.length;
+  status(n<need()?(isHost?'Send the link to your '+(mode==='duo'?'friend':'friends')+' and wait…':'Joining…'):mode==='solo'?'Looking good! Press the button.':n+' people here. Pose and press the button!');
+  $('snap').disabled=busy||n<need();
 }
-function onConn(c){
-  conn=c;
-  c.on('data',d=>{if(d&&d.t==='snap')runStrip()});
-  c.on('close',()=>{status('They left the booth.');$('snap').disabled=true});
+function layoutStage(){
+  const st=$('stage'),ids=order.includes(myId)?order:[myId,...order];
+  ids.forEach((id,i)=>{
+    let el=cellEls[id];
+    if(!el){
+      el=cellEls[id]=document.createElement('div');
+      el.className='cell'+(id===myId?' me':'');
+      el.innerHTML='<video autoplay playsinline></video><span class="tag"></span>';
+      const v=el.firstChild;v.muted=id===myId;v.srcObject=id===myId?local:(streams[id]||null);
+    }
+    el.lastChild.textContent=id===myId?'You':'Person '+(i+1);
+    st.insertBefore(el,$('count'));
+  });
+  Object.keys(cellEls).forEach(id=>{if(!ids.includes(id)){cellEls[id].remove();delete cellEls[id]}});
+  const n=ids.length;
+  st.style.gridTemplateColumns='repeat('+(n<=1?1:n<=4?2:3)+',1fr)';
+  updateStatus();
+}
+function gotStream(id,s){streams[id]=s;if(cellEls[id])cellEls[id].firstChild.srcObject=s}
+function bcastOrder(){layoutStage();Object.values(conns).forEach(c=>c.open&&c.send({t:'order',order}))}
+function drop(id){
+  delete conns[id];delete streams[id];delete called[id];
+  if(isHost&&order.includes(id)){order=order.filter(x=>x!==id);bcastOrder()}
+  else if(!isHost&&id===hostId){order=[myId];layoutStage();status('The host left the booth.')}
+  else layoutStage();
+}
+function setOrder(o){
+  order=o;layoutStage();
+  o.slice(0,o.indexOf(myId)).forEach(connectTo);
+}
+function setup(c){
+  const id=c.peer;conns[id]=c;
+  c.on('open',()=>{
+    if(isHost&&!order.includes(id)){
+      if(order.length>=MAX){c.send({t:'full'});setTimeout(()=>c.close(),300);delete conns[id];return}
+      order.push(id);bcastOrder();
+    }
+  });
+  c.on('data',d=>{
+    if(!d)return;
+    if(d.t==='snap')runStrip(d.n,d.T);
+    else if(d.t==='order')setOrder(d.order);
+    else if(d.t==='full')status('This booth is full (max 6 people).');
+  });
+  c.on('close',()=>drop(id));
+}
+function connectTo(id){
+  if(!conns[id])setup(peer.connect(id,{reliable:true}));
+  if(!called[id]){
+    called[id]=1;
+    const call=peer.call(id,local);
+    call.on('stream',s=>gotStream(id,s));
+    call.on('close',()=>drop(id));
+  }
+}
+function wirePeer(){
+  peer.on('call',c=>{c.answer(local);c.on('stream',s=>gotStream(c.peer,s));c.on('close',()=>drop(c.peer))});
+  peer.on('connection',setup);
 }
 
-async function host(){
+async function host(m){
+  mode=m;MAX=m==='duo'?2:6;
   showBooth();
   await startCamera();
   isHost=true;
+  if(m==='solo'){myId='solo';order=[myId];$('linkBox').classList.add('hidden');layoutStage();return}
   const id=code();
-  const link=location.origin+location.pathname+'?room='+id;
-  $('linkIn').value=link;
-  peer=new Peer(PREFIX+id);
-  peer.on('open',()=>status('Send the link to your person and wait for them…'));
-  peer.on('call',c=>{c.answer(local);onCall(c);$('linkBox').classList.add('hidden')});
-  peer.on('connection',onConn);
+  hostId=myId=PREFIX+id;order=[myId];
+  $('linkIn').value=location.origin+location.pathname+'?room='+id+'&mode='+mode;
+  peer=new Peer(hostId);
+  wirePeer();
+  peer.on('open',layoutStage);
   peer.on('error',e=>status('Connection error: '+e.type));
 }
 
 async function join(id){
+  mode=params.get('mode')||'group';
   showBooth();
-  $('linkBox').classList.add('hidden');
   await startCamera();
+  $('linkIn').value=location.href;
   status('Joining booth…');
+  hostId=PREFIX+id;
   peer=new Peer();
-  peer.on('open',()=>{
-    onConn(peer.connect(PREFIX+id,{reliable:true}));
-    onCall(peer.call(PREFIX+id,local));
-  });
+  wirePeer();
+  peer.on('open',pid=>{myId=pid;layoutStage();connectTo(hostId)});
   peer.on('error',e=>status(e.type==='peer-unavailable'?'Booth not found. Check the link.':'Connection error: '+e.type));
 }
 
@@ -150,34 +215,57 @@ function drawCover(ctx,v,x,y,w,h,mirror){
 }
 
 function capture(){
-  const c=document.createElement('canvas');c.width=W*2;c.height=H;
-  const x=c.getContext('2d');
-  const left=isHost?$('vMe'):$('vThem'),right=isHost?$('vThem'):$('vMe');
-  drawCover(x,left,0,0,W,H,left===$('vMe'));
-  drawCover(x,right,W,0,W,H,right===$('vMe'));
+  const ids=order.includes(myId)?order:[myId];
+  return ids.map(id=>{
+    const c=document.createElement('canvas');c.width=W;c.height=H;
+    const v=cellEls[id]&&cellEls[id].firstChild;
+    if(v)drawCover(c.getContext('2d'),v,0,0,W,H,id===myId);
+    return c;
+  });
+}
+function cov(x,img,dx,dy,dw,dh){
+  const iw=img.width,ih=img.height,k=Math.max(dw/iw,dh/ih),sw=dw/k,sh=dh/k;
+  x.drawImage(img,(iw-sw)/2,(ih-sh)/2,sw,sh,dx,dy,dw,dh);
+}
+function compose(people,cw,ch){
+  const c=document.createElement('canvas');c.width=cw;c.height=ch;
+  const x=c.getContext('2d'),n=people.length;
+  if(S.group==='tiles'&&n>2){
+    const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),tw=cw/cols,th=ch/rows;
+    people.forEach((p,i)=>cov(x,p,(i%cols)*tw,Math.floor(i/cols)*th,tw,th));
+  }else{
+    const sw=cw/n;
+    people.forEach((p,i)=>cov(x,p,i*sw,0,sw,ch));
+  }
   return c;
 }
 
-async function runStrip(){
+async function runStrip(N,T){
   if(busy)return;busy=true;$('snap').disabled=true;
-  shots=[];
-  for(let i=0;i<4;i++){
-    for(let n=3;n>0;n--){$('count').textContent=n;await sleep(1000)}
+  shots=[];const got=[];
+  for(let i=0;i<N;i++){
+    for(let n=T;n>0;n--){$('count').textContent=n;await sleep(1000)}
     $('count').textContent='';
-    shots.push(capture());
+    got.push(capture());
     $('flash').style.opacity=1;await sleep(80);$('flash').style.opacity=0;
-    status('Photo '+(i+1)+' of 4');
+    status('Photo '+(i+1)+' of '+N);
     await sleep(700);
   }
-  render();$('result').scrollIntoView({behavior:'smooth'});
-  busy=false;$('snap').disabled=false;status('Nice! Your strip is below.');
+  shots=got;render();$('result').scrollIntoView({behavior:'smooth'});
+  busy=false;$('snap').disabled=order.length<need();status('Nice! Your strip is below.');
 }
 
 let shots=[];
-const S={layout:'strip',theme:'classic',filter:'none'};
-const LAYOUTS={strip:'Tall strip',grid:'2×2 grid',wide:'Wide strip',polaroid:'Polaroid'};
+const S={layout:'strip',theme:'classic',filter:'none',sticker:'none',group:'joined',corner:'square',timer:'3'};
+const LAYOUTS={strip:'Tall strip (4)',strip3:'Tall strip (3)',grid:'2×2 grid',grid6:'2×3 grid (6)',wide:'Wide strip',polaroid:'Polaroid (1)'};
+const LCFG={strip:{c:1,r:4,j:1},strip3:{c:1,r:3,j:1},grid:{c:2,r:2,j:1},grid6:{c:2,r:3,j:1},wide:{c:1,r:4,j:0},polaroid:{c:1,r:1,j:0}};
+const STICKERS={none:'None',hearts:'Hearts',stars:'Stars',flowers:'Flowers',cute:'Cute',party:'Party'};
+const SETS={hearts:['💖','💕','❤️'],stars:['⭐','✨','🌟'],flowers:['🌸','🌷','🌼'],cute:['🎀','🐻','🧸'],party:['🎉','🎈','🥳']};
+const GROUPS={joined:'Joined (slices)',tiles:'Tiles'};
+const CORNERS={square:'Square',round:'Rounded'};
+const TIMERS={3:'3 sec',5:'5 sec',10:'10 sec'};
 const THEMES={
- classic:{n:'Classic',bg:['#ffffff'],fg:'#ff5d8f',sub:'#8a6f7a',em:[]},
+ classic:{n:'Classic',bg:['#ffffff'],fg:'#111111',sub:'#666666',em:[]},
  bwstrip:{n:'Black & white',bg:['#f4f4f4'],fg:'#222222',sub:'#777777',em:[],force:'bw'},
  crumb:{n:'Photo Crumb',bg:['#c5d3e6'],fg:'#1b2430',sub:'#1b2430',em:[],brand:'PHOTO CRUMB',inner:'#111'},
  cheese:{n:'Cheese',bg:['#07070c'],fg:'#ffffff',sub:'#aab4d4',em:[],head:'Cheese Photo',script:1,force:'blue'},
@@ -188,9 +276,16 @@ const THEMES={
  hearts:{n:'Hearts',bg:['#ffd1e0','#ffb3cc'],fg:'#d6336c',sub:'#7a2e4a',em:['💕','💗','♥']},
  sunset:{n:'Sunset',bg:['#ff9a8b','#a18cd1'],fg:'#ffffff',sub:'#ffffff',em:['✨','☁️']},
  stars:{n:'Starry',bg:['#1b1f4b','#3a2a6b'],fg:'#ffe27a',sub:'#cfd3ff',em:['⭐','✨','🌙']},
+ neon:{n:'Neon',bg:['#0a0614'],fg:'#ff4fd8',sub:'#4ff0ff',em:[],glow:'#ff4fd8'},
+ y2k:{n:'Y2K',bg:['#e6e9f5','#c9d3f2'],fg:'#6b4fd8',sub:'#5a6aa8',em:['✦','⚡','💿']},
+ xmas:{n:'Holiday',bg:['#b3202a','#7d1218'],fg:'#ffffff',sub:'#ffd9a0',em:['🎄','❄️','⭐']},
+ spooky:{n:'Spooky',bg:['#16111f'],fg:'#ff8a1f',sub:'#c5a3ff',em:['🎃','👻','🦇']},
+ ocean:{n:'Ocean',bg:['#bfe9ff','#6fb7e9'],fg:'#0b4f7a',sub:'#0b4f7a',em:['🐚','🌊','🐠']},
+ lavender:{n:'Lavender',bg:['#e8dcff','#d3c1f5'],fg:'#6a45b5',sub:'#7c63a8',em:['💜','🦋','✨']},
+ cherry:{n:'Cherry',bg:['#fff0f3','#ffd9e2'],fg:'#c2185b',sub:'#a14463',em:['🍒','🌸']},
  retro:{n:'Retro',bg:['#fff1c9'],fg:'#c8553d',sub:'#6b4f2a',em:['●'],frame:'#c8553d'}
 };
-const FILTERS={none:'Original',bw:'B&W',sepia:'Sepia',warm:'Warm',cool:'Cool',blue:'Blue',rose:'Rose',vintage:'Vintage'};
+const FILTERS={none:'Original',bw:'B&W',noir:'Noir',fade:'Faded',pop:'Pop',sepia:'Sepia',warm:'Warm',cool:'Cool',blue:'Blue',rose:'Rose',vintage:'Vintage'};
 
 function filt(src,name){
   if(name==='none')return src;
@@ -204,6 +299,9 @@ function filt(src,name){
     else if(name==='sepia'){p[i]=cl(sr);p[i+1]=cl(sg);p[i+2]=cl(sb)}
     else if(name==='warm'){p[i]=cl(r*1.1+10);p[i+1]=cl(g*1.02);p[i+2]=cl(b*.88)}
     else if(name==='cool'){p[i]=cl(r*.9);p[i+1]=cl(g*1.02);p[i+2]=cl(b*1.12+8)}
+    else if(name==='noir'){const y=.3*r+.59*g+.11*b,v=cl((y-128)*1.4+120);p[i]=p[i+1]=p[i+2]=v}
+    else if(name==='fade'){p[i]=cl(r*.85+38);p[i+1]=cl(g*.85+34);p[i+2]=cl(b*.85+44)}
+    else if(name==='pop'){const y=.3*r+.59*g+.11*b;p[i]=cl(y+(r-y)*1.5);p[i+1]=cl(y+(g-y)*1.5);p[i+2]=cl(y+(b-y)*1.5)}
     else if(name==='blue'){p[i]=cl(r*.75);p[i+1]=cl(g*.92+4);p[i+2]=cl(b*1.2+14)}
     else if(name==='rose'){p[i]=cl(r*1.15+12);p[i+1]=cl(g*.85);p[i+2]=cl(b*.9)}
     else if(name==='vintage'){p[i]=cl((r+sr)/2*.9+25);p[i+1]=cl((g+sg)/2*.9+20);p[i+2]=cl((b+sb)/2*.9+25)}
@@ -223,15 +321,15 @@ function fit(x,t,font,size,maxW){
 }
 
 function render(){
-  if(!shots.length)return;
+  const final=shots.length>0;
+  let src=shots;
+  if(!final){if(!local||!cellEls[myId]||!cellEls[myId].firstChild.videoWidth)return;src=[capture()]}
   const T=THEMES[S.theme],L=S.layout;
-  const joined=L==='strip'||L==='grid';
+  const cfg=LCFG[L],joined=!!cfg.j,cols=cfg.c,rows=cfg.r,cw=joined?480:960,ch=360;
   const fl=T.force&&S.filter==='none'?T.force:S.filter;
-  let cells=shots.map(s=>filt(s,fl));
-  if(joined)cells=cells.map(joinShot);
-  const cw=joined?480:960,ch=360;
-  const cols=L==='grid'?2:1,rows=L==='polaroid'?1:L==='grid'?2:4;
-  if(L==='polaroid')cells=[cells[3]];
+  const m=new Map();
+  const get=s=>{if(!m.has(s)){m.set(s,filt(compose(s,cw,ch),fl))}return m.get(s)};
+  const cells=Array.from({length:cols*rows},(_,i)=>get(src[i%src.length]));
   const pad=44,gap=14,head=T.head?90:0,foot=L==='polaroid'?200:130;
   const w=pad*2+cols*cw+(cols-1)*gap;
   const h=pad+head+rows*ch+(rows-1)*gap+foot;
@@ -259,7 +357,15 @@ function render(){
   }
   cells.forEach((img,i)=>{
     const px=pad+(i%cols)*(cw+gap),py=top+Math.floor(i/cols)*(ch+gap);
-    x.drawImage(img,px,py,cw,ch);
+    const path=()=>{x.beginPath();if(S.corner==='round'&&x.roundRect)x.roundRect(px,py,cw,ch,30);else x.rect(px,py,cw,ch)};
+    x.save();path();x.clip();x.drawImage(img,px,py,cw,ch);x.restore();
+    if(T.glow){x.save();x.shadowColor=T.glow;x.shadowBlur=24;x.strokeStyle=T.glow;x.lineWidth=4;path();x.stroke();x.restore()}
+    const set=SETS[S.sticker];
+    if(set){
+      const pos=[[px+52,py+50],[px+cw-52,py+50],[px+52,py+ch-48],[px+cw-52,py+ch-48]];
+      x.font='54px system-ui,sans-serif';
+      for(let k=0;k<2;k++){const p=pos[(i+k*3)%4];x.fillText(set[(i+k)%set.length],p[0],p[1])}
+    }
   });
   const cy=footTop+foot*.5;
   const cap='♥ '+($('cap').value||'Together, apart')+' ♥';
@@ -270,8 +376,10 @@ function render(){
   const sub=T.brand||new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
   fit(x,sub,T.brand?'bold #px Georgia,serif':'#px system-ui,sans-serif',T.brand?32:24,w-pad*2);
   x.fillText(sub,w/2,cy+30);
-  const url=c.toDataURL('image/png');
-  $('stripImg').src=url;$('dl').href=url;
+  const pv=$('stripImg');pv.width=w;pv.height=h;pv.getContext('2d').drawImage(c,0,0);
+  if(final)$('dl').href=c.toDataURL('image/png');
+  $('resBtns').classList.toggle('hidden',!final);
+  $('pvLabel').textContent=final?'Your strip':'Live preview. This is how your strip will look 👀';
   $('result').classList.remove('hidden');
 }
 
@@ -285,19 +393,24 @@ function chips(id,obj,key,label){
     box.appendChild(b);
   });
 }
+chips('cGroup',GROUPS,'group');
 chips('cLayout',LAYOUTS,'layout');
 chips('cTheme',THEMES,'theme',t=>t.n);
 chips('cFilter',FILTERS,'filter');
+chips('cSticker',STICKERS,'sticker');
+chips('cCorner',CORNERS,'corner');
+chips('cTimer',TIMERS,'timer');
 $('cap').oninput=render;
 
-$('create').onclick=host;
-$('snap').onclick=()=>{if(conn&&conn.open)conn.send({t:'snap'});runStrip()};
-$('again').onclick=()=>{$('result').classList.add('hidden');window.scrollTo({top:0,behavior:'smooth'})};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>host(b.dataset.mode));
+$('snap').onclick=()=>{const N=LCFG[S.layout].c*LCFG[S.layout].r,T=Number(S.timer);Object.values(conns).forEach(c=>c.open&&c.send({t:'snap',n:N,T}));runStrip(N,T)};
+$('again').onclick=()=>{shots=[];render();window.scrollTo({top:0,behavior:'smooth'})};
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('linkIn').value);$('copy').textContent='Copied!'}
   catch(e){$('linkIn').select()}
   setTimeout(()=>$('copy').textContent='Copy',1500);
 };
+setInterval(()=>{if(!shots.length&&!$('booth').classList.contains('hidden'))render()},250);
 if(room)join(room.toUpperCase());
 </script>
 </body>
