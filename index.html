@@ -231,8 +231,15 @@ function compose(people,cw,ch){
   const c=document.createElement('canvas');c.width=cw;c.height=ch;
   const x=c.getContext('2d'),n=people.length;
   if(S.group==='tiles'&&n>2){
-    const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),tw=cw/cols,th=ch/rows;
-    people.forEach((p,i)=>cov(x,p,(i%cols)*tw,Math.floor(i/cols)*th,tw,th));
+    const rows=Math.round(Math.sqrt(n)),base=Math.floor(n/rows),rem=n%rows,th=ch/rows;
+    let idx=0;
+    for(let r=0;r<rows;r++){
+      const k=base+(r<rem?1:0),tw=cw/k;
+      for(let j=0;j<k;j++){cov(x,people[idx++],j*tw,r*th,tw,th)}
+    }
+    x.strokeStyle='#000';x.lineWidth=3;
+    idx=0;
+    for(let r=0;r<rows;r++){const k=base+(r<rem?1:0),tw=cw/k;for(let j=0;j<k;j++){x.strokeRect(j*tw,r*th,tw,th)}}
   }else{
     const sw=cw/n;
     people.forEach((p,i)=>cov(x,p,i*sw,0,sw,ch));
