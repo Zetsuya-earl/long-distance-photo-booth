@@ -46,7 +46,7 @@ video{width:100%;height:100%;object-fit:cover}
   <p style="text-align:center;margin-top:0">Pick a mode to start. For Duo and Group you get a link to send.</p>
   <button class="mode" data-mode="solo">🧍 Solo<span>Just you. Take a photo strip on your own.</span></button>
   <button class="mode" data-mode="duo">👫 Duo<span>You and one friend, even from far away.</span></button>
-  <button class="mode" data-mode="group">👥 Group<span>Up to 6 people in one strip.</span></button>
+  <button class="mode" data-mode="group">👥 Group<span>Up to 7 people in one strip.</span></button>
   <p id="homeMsg" style="text-align:center;color:var(--muted)"></p>
 </div>
 
@@ -87,7 +87,7 @@ const $=id=>document.getElementById(id);
 const PREFIX='ldpb-';
 let peer,local,isHost=false,busy=false,myId='',hostId='';
 let order=[];const conns={},streams={},cellEls={},called={};
-let MAX=6,mode='group';
+let MAX=7,mode='group';
 const need=()=>mode==='solo'?1:2;
 const params=new URLSearchParams(location.search);
 const room=params.get('room');
@@ -155,7 +155,7 @@ function setup(c){
     if(!d)return;
     if(d.t==='snap')runStrip(d.n,d.T);
     else if(d.t==='order')setOrder(d.order);
-    else if(d.t==='full')status('This booth is full (max 6 people).');
+    else if(d.t==='full')status('This booth is full (max 7 people).');
   });
   c.on('close',()=>drop(id));
 }
@@ -174,7 +174,7 @@ function wirePeer(){
 }
 
 async function host(m){
-  mode=m;MAX=m==='duo'?2:6;
+  mode=m;MAX=m==='duo'?2:7;
   showBooth();
   await startCamera();
   isHost=true;
